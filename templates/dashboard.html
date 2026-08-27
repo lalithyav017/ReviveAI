@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · ReviveAI{% endblock %}
+
+{% block content %}
+
+<section class="hero-row">
+  <div class="hero-copy">
+    <p class="eyebrow">Recovery Desk</p>
+    <h1>Every lost sale gets a second chance.</h1>
+    <p class="hero-sub">
+      ReviveAI watches for failed payments and abandoned checkouts, scores each
+      one's odds of recovery, and sends a personalized win-back message on its own cadence.
+      {% if not ai_enabled %}
+        <span class="hint">Running on the built-in rule-based writer &mdash; add an OpenAI key in <code>.env</code> to switch on AI-generated messages.</span>
+      {% else %}
+        <span class="hint hint-ai">AI message generation is live via OpenAI.</span>
+      {% endif %}
+    </p>
+  </div>
+  <div class="hero-actions">
+    <button class="btn btn-ghost" onclick="document.getElementById('simulate-panel').classList.toggle('open')">
+      + Simulate an event
+    </button>
+  </div>
+</section>
+
+<section id="simulate-panel" class="simulate-panel">
+  <div class="simulate-grid">
+    <form class="sim-form" action="{{ url_for('webhook_payment_failed') }}" method="post">
+      <h3>Simulate a failed payment</h3>
+      <input name="customer_name" placeholder="Customer name" value="Jordan Lee" required>
+      <input name="customer_email" placeholder="Customer email" value="jordan.lee@example.com" required>
+      <input name="product_name" placeholder="Product" value="Wireless Earbuds Pro" required>
+      <input name="amount" type="number" step="0.01" placeholder="Amount" value="89.00" required>
+      <select name="reason">
+        <option value="card_declined">Card declined</option>
+        <option value="insufficient_funds">Insufficient funds</option>
+        <option value="expired_card">Expired card</option>
+        <option value="bank_error">Bank error</option>
+        <option value="network_issue">Network issue</option>
+      </select>
+      <button class="btn btn-primary" type="submit">Fire payment_failed webhook</button>
+    </form>
+
+    <form class="sim-form" action="{{ url_for('webhook_cart_abandoned') }}" method="post">
+      <h3>Simulate an abandoned checkout</h3>
+      <input name="customer_name" placeholder="Customer name" value="Priya Shah" required>
+      <input name="customer_email" placeholder="Customer email" value="priya.shah@example.com" required>
+      <input name="product_name" placeholder="Product" value="Noise-Cancelling Headphones" required>
+      <input name="amount" type="number" step="0.01" placeholder="Amount" value="159.00" required>
+      <select name="reason">
+        <option value="price_hesitation">Price hesitation</option>
+        <option value="shipping_cost_concern">Shipping cost concern</option>
+        <option value="distracted_no_reason">Distracted / no reason</option>
+        <option value="comparison_shopping">Comparison shopping</option>
+      </select>
+      <button class="btn btn-primary" type="submit">Fire cart_abandoned webhook</button>
+    </form>
+  </div>
+</section>
+
+<section class="stats-row">
+  <div class="stat-card">
+    <p class="stat-label">At-risk revenue</p>
+    <p class="stat-value mono">${{ "%.2f"|format(stats.at_risk_revenue) }}</p>
+  </div>
+  <div class="stat-card stat-recovered">
+    <p class="stat-label">Recovered revenue</p>
+    <p class="stat-value mono">${{ "%.2f"|format(stats.recovered_revenue) }}</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">Recovery rate</p>
+    <p class="stat-value mono">{{ stats.recovery_rate }}%</p>
+  </div>
+  <div class="stat-card">
+    <p class="stat-label">Active recoveries</p>
+    <p class="stat-value mono">{{ stats.active_count }}</p>
+  </div>
+</section>
+
+<section class="filter-row">
+  <a class="filter-pill {{ 'active' if not status_filter }}" href="{{ url_for('dashboard') }}">All ({{ stats.total_events }})</a>
+  <a class="filter-pill {{ 'active' if status_filter == 'pending' }}" href="{{ url_for('dashboard', status='pending') }}">Pending</a>
+  <a class="filter-pill {{ 'active' if status_filter == 'in_progress' }}" href="{{ url_for('dashboard', status='in_progress') }}">In progress</a>
+  <a class="filter-pill {{ 'active' if status_filter == 'recovered' }}" href="{{ url_for('dashboard', status='recovered') }}">Recovered ({{ stats.recovered_count }})</a>
+  <a class="filter-pill {{ 'active' if status_filter == 'lost' }}" href="{{ url_for('dashboard', status='lost') }}">Lost ({{ stats.lost_count }})</a>
+</section>
+
+<section class="table-wrap">
+  {% if transactions %}
+  <table class="txn-table">
+    <thead>
+      <tr>
+        <th>Status</th>
+        <th>Customer</th>
+        <th>Product</th>
+        <th>Amount</th>
+        <th>Event</th>
+        <th>Reason</th>
+        <th>Score</th>
+        <th>Attempts</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in transactions %}
+      <tr>
+        <td><span class="pulse-badge pulse-{{ t.status }}">{{ t.status.replace('_',' ') }}</span></td>
+        <td>
+          <div class="cell-main">{{ t.customer_name }}</div>
+          <div class="cell-sub mono">{{ t.customer_email }}</div>
+        </td>
+        <td>{{ t.product_name }}</td>
+        <td class="mono">${{ "%.2f"|format(t.amount) }}</td>
+        <td><span class="tag tag-{{ 'fail' if t.event_type == 'payment_failed' else 'cart' }}">{{ t.event_type.replace('_',' ') }}</span></td>
+        <td class="cell-sub">{{ t.failure_reason.replace('_',' ') if t.failure_reason else '—' }}</td>
+        <td>
+          <div class="score-track"><div class="score-fill" style="width: {{ t.recovery_score }}%"></div></div>
+          <span class="cell-sub mono">{{ t.recovery_score }}</span>
+        </td>
+        <td class="mono">{{ t.attempts_made }}/{{ max_attempts }}</td>
+        <td class="row-actions">
+          <a class="btn btn-tiny" href="{{ url_for('transaction_detail', txn_id=t.id) }}">View</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">
+    <p>No events yet.</p>
+    <p class="cell-sub">Use "Simulate an event" above, or run <code>python seed_data.py</code> for demo data.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}

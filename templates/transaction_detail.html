@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.name }} · ReviveAI{% endblock %}
+
+{% block content %}
+
+<a class="back-link" href="{{ url_for('dashboard') }}">&larr; Back to dashboard</a>
+
+<section class="detail-header">
+  <div>
+    <p class="eyebrow">{{ txn.event_type.replace('_',' ') }}</p>
+    <h1>{{ txn.product_name }}</h1>
+    <p class="cell-sub">
+      {{ customer.name }} &middot; <span class="mono">{{ customer.email }}</span>
+    </p>
+  </div>
+  <div class="detail-amount">
+    <p class="stat-label">Order value</p>
+    <p class="stat-value mono">${{ "%.2f"|format(txn.amount) }}</p>
+    <span class="pulse-badge pulse-{{ txn.status }}">{{ txn.status.replace('_',' ') }}</span>
+  </div>
+</section>
+
+<section class="detail-meta-row">
+  <div class="meta-card">
+    <p class="stat-label">Recovery score</p>
+    <p class="stat-value mono">{{ txn.recovery_score }}</p>
+  </div>
+  <div class="meta-card">
+    <p class="stat-label">Failure reason</p>
+    <p class="stat-value-sm">{{ txn.failure_reason.replace('_',' ') if txn.failure_reason else '—' }}</p>
+  </div>
+  <div class="meta-card">
+    <p class="stat-label">Attempts made</p>
+    <p class="stat-value mono">{{ txn.attempts_made }}</p>
+  </div>
+  <div class="meta-card">
+    <p class="stat-label">Checkout link</p>
+    <p class="stat-value-sm mono truncate">{{ txn.checkout_url }}</p>
+  </div>
+</section>
+
+<section class="action-row">
+  {% if txn.status in ('pending', 'in_progress') %}
+  <form action="{{ url_for('trigger_recovery_now', txn_id=txn.id) }}" method="post">
+    <button class="btn btn-primary" type="submit">Run recovery agent now</button>
+  </form>
+  <form action="{{ url_for('mark_recovered', txn_id=txn.id) }}" method="post">
+    <button class="btn btn-success" type="submit">Mark recovered</button>
+  </form>
+  <form action="{{ url_for('mark_lost', txn_id=txn.id) }}" method="post">
+    <button class="btn btn-danger" type="submit">Mark lost</button>
+  </form>
+  {% else %}
+  <p class="cell-sub">This transaction is closed ({{ txn.status }}). No further actions needed.</p>
+  {% endif %}
+</section>
+
+<section class="timeline">
+  <h2>Recovery timeline</h2>
+  {% if attempts %}
+    {% for a in attempts %}
+    <article class="attempt-card">
+      <div class="attempt-head">
+        <span class="attempt-number">Attempt {{ a.attempt_number }}</span>
+        <span class="tag tag-{{ 'ai' if a.generated_by == 'openai' else 'rule' }}">
+          {{ 'AI-generated' if a.generated_by == 'openai' else 'rule-based' }}
+        </span>
+        <span class="cell-sub mono">{{ a.sent_at }}</span>
+      </div>
+      <p class="attempt-subject">{{ a.subject }}</p>
+      <pre class="attempt-body">{{ a.message }}</pre>
+      {% if a.offer %}<p class="cell-sub">Incentive: {{ a.offer }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  {% else %}
+  <div class="empty-state">
+    <p>No recovery messages sent yet.</p>
+    <p class="cell-sub">The scheduler will pick this up automatically, or click "Run recovery agent now" above.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}

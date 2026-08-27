@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}ReviveAI{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <a href="{{ url_for('dashboard') }}" class="brand">
+    <span class="brand-pulse" aria-hidden="true">
+      <svg viewBox="0 0 120 32" class="pulse-svg">
+        <polyline points="0,16 24,16 32,4 40,28 48,16 120,16" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <span class="brand-text">Revive<span class="brand-ai">AI</span></span>
+  </a>
+  <nav class="topnav">
+    <span class="nav-tagline">Revenue Recovery Agent</span>
+  </nav>
+</header>
+
+<main class="page">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>ReviveAI &middot; failed payments and abandoned checkouts, recovered automatically</span>
+</footer>
+
+</body>
+</html>
